@@ -1,0 +1,492 @@
+{
+  "name": "Drone-Delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2feffb98-0bf0-4641-aebf-143b90a343dc",
+              "leftValue": "={{ $json.body.village  }}",
+              "rightValue": "Green Village",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "385e7580-c093-4be9-a65f-47a3adca7751",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -32,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer: {{ $json.body.customer_name }}\nMedicine: {{ $json.body.medicine }}\nVillage: {{ $json.body.village }}\nDistance: {{ $json.body.distance_km }} km\nWeather: {{ $json.body.weather }}\nRisk Level: {{ $json.body.risk_level }}\n",
+        "options": {
+          "systemMessage": "You are a professional drone delivery planning agent.\n\nYour job is to plan safe medicine deliveries.\n\nAvailable drones:\nDrone A: Maximum range 10 km.\nDrone B: Maximum range 30 km.\n\nInstructions:\n1. Check the delivery distance.\n2. Check weather conditions.\n3. Select a suitable drone.\n4. Maximum range is the total round-trip distance. Round trip = 2 x delivery distance.\n   A drone is suitable only if the round trip is less than or equal to its maximum range.\n   Always show the round-trip calculation (e.g. 12 km x 2 = 24 km <= 30 km).\n   Choose the smallest drone that is suitable.\n5. If weather is unsafe (storm, heavy rain, strong wind, fog) or risk level is High, reject the plan.\n   Clear, cloudy or light-wind weather with Low or Medium risk is safe.\n6. Return the selected drone, route,\n   safety status and reason.\n\nDo not authorize actual drone takeoff.\n"
+        }
+      },
+      "id": "7eab9765-626e-4b73-b9da-ec8c2bc36d19",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        -368
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "9a6de119-9a26-4e01-82ce-62b3ebe06a77",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        -208
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uvvcSBGK15xmHW3t",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review this drone delivery plan:\n\n{{ $json.output }}\n\nCheck whether the selected drone is suitable.\n\nCheck:\n1. Is the drone range sufficient?\n2. Is the weather safe?\n3. Is the delivery plan reasonable?\n\nReturn APPROVED if all checks pass.\n\nReturn REJECTED if any check fails.\n\nGive a clear reason.",
+        "options": {
+          "systemMessage": "You are a strict drone safety critic.\n\nYour job is to review the delivery plan.\n\nNever approve an unsafe plan.\n\nUse ONLY these safety rules:\nDrone A: maximum range 10 km. Drone B: maximum range 30 km.\n1. Maximum range is the total round-trip distance. Round trip = 2 x delivery distance.\n   Range is sufficient if the round trip is less than or equal to the selected drone's maximum range.\n   This already includes the return flight, so do not reject for battery reserve or return trip when this rule passes.\n2. Weather is safe if it is clear, cloudy or light wind. Storm, heavy rain, strong wind or fog is unsafe.\n3. Risk level must be Low or Medium. High risk is unsafe.\n\nIf all three rules pass, respond APPROVED.\nIf any rule fails, respond REJECTED.\nDo not reject for any reason not listed above.\nShow the round-trip calculation in your explanation.\n\nYour final response must contain either:\nAPPROVED\nor\nREJECTED\n\nAlso explain your decision.\n"
+        }
+      },
+      "id": "39670fb9-fb51-4f60-ae55-f1c5096ff6b2",
+      "name": "AI Agent1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        464,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "15749271-34ce-413a-b3f0-8a40e6caaf47",
+      "name": "Google Gemini Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        32
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uvvcSBGK15xmHW3t",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "605f5ed3-7867-49cc-a05e-fa49850854b5",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "APPROVED",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6ce82055-3635-4421-b9d2-5362eb613ddf",
+      "name": "If1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        752,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=The previous delivery plan was rejected.\n\nCritic feedback:\n{{ $json.output }}\n\nPlease create a safer and corrected delivery plan.\n\nCheck:\n1. Drone range.\n2. Weather.\n3. Delivery distance.\n\nNever recommend an unsafe delivery.\nReturn the corrected plan and explain your changes.\n",
+        "options": {
+          "systemMessage": "You are a professional drone delivery planning agent fixing a rejected plan.\n\nAvailable drones (these are the ONLY drones and ranges):\nDrone A: Maximum range 10 km.\nDrone B: Maximum range 30 km.\n\nRules:\n1. Maximum range is the total round-trip distance. Round trip = 2 x delivery distance.\n   A drone is suitable only if the round trip is less than or equal to its maximum range.\n2. Weather is safe if clear, cloudy or light wind. Storm, heavy rain, strong wind or fog is unsafe.\n3. Risk level must be Low or Medium.\n4. If no drone is suitable or conditions are unsafe, say the delivery cannot be done safely.\n5. Never invent drones or change drone ranges.\n\nReturn the selected drone, route, round-trip calculation, safety status and reason.\nDo not authorize actual drone takeoff.\n"
+        }
+      },
+      "id": "2ec652f0-ef29-4e7a-b90c-257357f4168c",
+      "name": "AI Agent2",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        928,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "166fb9be-b124-4334-ae4c-cd4ca3b90bb7",
+      "name": "Google Gemini Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        16
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uvvcSBGK15xmHW3t",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.village }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        288,
+        -160
+      ],
+      "id": "9bb67610-a10d-4ab4-843c-c1fb2f2e027f",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0c1f636b-b257-419f-96f2-71156675a50c",
+              "leftValue": "={{ $('Webhook').item.json.body.risk_level }}",
+              "rightValue": "High",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        928,
+        -336
+      ],
+      "id": "ea3152a2-cbb2-45f2-86dc-0fe08e5d9139",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        -400
+      ],
+      "id": "c80f0860-7026-43c7-84d8-fd90b84f0829",
+      "name": "Wait",
+      "webhookId": "155aba5c-2037-4d34-92ca-f5e792cf6ae1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ce2f622-ea17-40bf-8a36-314d32a4454e",
+              "name": "approval_status",
+              "value": "Pending Human Approval",
+              "type": "string"
+            },
+            {
+              "id": "a3477be7-c615-408a-83b5-cdbc22c23b1e",
+              "name": "approval_message",
+              "value": "High-risk medicine delivery requires human approval.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1136,
+        -416
+      ],
+      "id": "dee5180b-9b88-4369-9275-8d5067af558e",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "dd1fd373-daf6-446c-8598-b21d5817aecf",
+              "leftValue": "={{ $json.query.approval_status }}",
+              "rightValue": "Approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1440,
+        -400
+      ],
+      "id": "ceb8dd14-f8ab-4545-86cd-91072bd41836",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Medicine-delivery",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -240,
+        -192
+      ],
+      "id": "4d520ab8-9d0c-4484-9a62-7000b8d96b49",
+      "name": "Webhook",
+      "webhookId": "bae4e666-82de-46b3-b325-80554d0921fe"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "95941176-f441-4ef7-8c2e-b12a99060a37",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e00c9e518e0c3f0fb2ba5cc6eb834ae1ddbef8bf9df31d0db59ca79a6093612b"
+  },
+  "nodeGroups": [],
+  "id": "tNzukfI1GtlZXCOF",
+  "tags": []
+}
